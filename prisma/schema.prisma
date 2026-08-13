@@ -1,0 +1,123 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ClientStatus {
+  NOVO
+  PENDENTE
+  CONTATADO
+  RESPONDEU
+  SEM_INTERESSE
+  NAO_CONTATAR
+}
+
+enum DailyStatus {
+  PENDENTE
+  ENVIADO
+  PULADO
+  FINALIZADO
+}
+
+enum ResponseStatus {
+  NAO_RESPONDEU
+  RESPONDEU
+  SEM_INTERESSE
+  RETORNO_FUTURO
+  NAO_CONTATAR
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  clients          Client[]
+  messageTemplates MessageTemplate[]
+  dailyContacts    DailyContact[]
+  historyEntries   ContactHistory[]
+}
+
+model Client {
+  id             String       @id @default(cuid())
+  userId         String
+  name           String
+  phone          String
+  status         ClientStatus @default(NOVO)
+  notes          String?
+  lastContactAt  DateTime?
+  contactCount   Int          @default(0)
+  responded      Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dailyContacts DailyContact[]
+  history       ContactHistory[]
+
+  @@unique([userId, phone])
+  @@index([userId, status])
+  @@index([userId, lastContactAt])
+}
+
+model MessageTemplate {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  content   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, name])
+}
+
+model DailyContact {
+  id             String         @id @default(cuid())
+  userId         String
+  clientId       String
+  date           DateTime
+  position       Int
+  status         DailyStatus    @default(PENDENTE)
+  message        String?
+  contactedAt    DateTime?
+  responseStatus ResponseStatus?
+  notes          String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  historyEntries ContactHistory[]
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, clientId, date])
+  @@index([userId, date, position])
+}
+
+model ContactHistory {
+  id             String         @id @default(cuid())
+  userId         String
+  clientId       String
+  dailyContactId String?
+  contactedAt    DateTime
+  message        String?
+  status         DailyStatus
+  responseStatus ResponseStatus?
+  notes          String?
+  createdAt      DateTime       @default(now())
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  client       Client        @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  dailyContact DailyContact? @relation(fields: [dailyContactId], references: [id], onDelete: SetNull)
+
+  @@index([userId, contactedAt])
+  @@index([userId, status])
+}

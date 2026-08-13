@@ -1,0 +1,4 @@
+import { NextResponse } from "next/server"; import { z } from "zod"; import { prisma } from "@/lib/prisma"; import { requireUser } from "@/lib/auth";
+const schema=z.object({name:z.string().min(2),content:z.string().min(1)});
+export async function PUT(req:Request,{params}:{params:Promise<{id:string}>}){try{const user=await requireUser(),{id}=await params;await prisma.messageTemplate.updateMany({where:{id,userId:user.id},data:schema.parse(await req.json())});return NextResponse.json({ok:true});}catch(e){return NextResponse.json({error:e instanceof Error?e.message:"Erro"},{status:400});}}
+export async function DELETE(_:Request,{params}:{params:Promise<{id:string}>}){const user=await requireUser(),{id}=await params;await prisma.messageTemplate.deleteMany({where:{id,userId:user.id}});return NextResponse.json({ok:true});}

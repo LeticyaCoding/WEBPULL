@@ -1,0 +1,1 @@
+import { Importer } from "@/components/Importer"; export default function Importar(){return <div><div className="mb-6"><h1 className="text-2xl font-bold">Importar</h1><p className="text-sm text-slate-500">Importe sua base de clientes por CSV.</p></div><Importer/></div>}

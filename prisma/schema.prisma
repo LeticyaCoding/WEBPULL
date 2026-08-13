@@ -54,6 +54,8 @@ model Client {
   lastContactAt  DateTime?
   contactCount   Int          @default(0)
   responded      Boolean      @default(false)
+  cpfConsulted   Boolean      @default(false)
+  documentsReceived Boolean   @default(false)
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 

@@ -1,5 +1,51 @@
-import { NextResponse } from "next/server"; import { z } from "zod"; import { prisma } from "@/lib/prisma"; import { requireUser } from "@/lib/auth"; import { startOfToday,endOfToday } from "@/lib/dates"; import { renderTemplate } from "@/lib/templates";
-const selectSchema=z.object({clientIds:z.array(z.string()).max(40),templateId:z.string().optional(),auto:z.boolean().optional()}); const updateSchema=z.object({id:z.string(),action:z.enum(["ENVIADO","RESPONDEU","NAO_RESPONDEU","SEM_INTERESSE","RETORNO_FUTURO","NAO_CONTATAR","PULADO"]),message:z.string().optional(),notes:z.string().optional()});
-export async function GET(){const user=await requireUser();return NextResponse.json(await prisma.dailyContact.findMany({where:{userId:user.id,date:{gte:startOfToday(),lte:endOfToday()}},include:{client:true},orderBy:{position:"asc"}}));}
-export async function POST(req:Request){try{const user=await requireUser(),body=selectSchema.parse(await req.json());let ids=[...new Set(body.clientIds)];if(body.auto){const already=await prisma.dailyContact.findMany({where:{userId:user.id,date:{gte:startOfToday(),lte:endOfToday()}},select:{clientId:true}});const excluded=new Set(already.map(x=>x.clientId));const candidates=await prisma.client.findMany({where:{userId:user.id,status:{not:"NAO_CONTATAR"},id:{notIn:[...excluded]}}});candidates.sort((a,b)=>{if(!a.lastContactAt&&!b.lastContactAt)return a.createdAt.getTime()-b.createdAt.getTime();if(!a.lastContactAt)return -1;if(!b.lastContactAt)return 1;return a.lastContactAt.getTime()-b.lastContactAt.getTime();});ids=candidates.slice(0,40).map(x=>x.id);}if(ids.length>40)return NextResponse.json({error:"Máximo de 40 clientes"},{status:400});const clients=await prisma.client.findMany({where:{userId:user.id,id:{in:ids},status:{not:"NAO_CONTATAR"}}});if(clients.length!==ids.length)return NextResponse.json({error:"Há clientes inválidos ou marcados como Não contatar"},{status:400});const template=body.templateId?await prisma.messageTemplate.findFirst({where:{id:body.templateId,userId:user.id}}):null;const existing=await prisma.dailyContact.findMany({where:{userId:user.id,date:{gte:startOfToday(),lte:endOfToday()},clientId:{in:ids}}});const existingIds=new Set(existing.map(x=>x.clientId));let pos=(await prisma.dailyContact.count({where:{userId:user.id,date:{gte:startOfToday(),lte:endOfToday()}}}))+1;for(const c of clients){if(existingIds.has(c.id))continue;await prisma.dailyContact.create({data:{userId:user.id,clientId:c.id,date:startOfToday(),position:pos++,message:template?renderTemplate(template.content,c.name):null}});}return NextResponse.json({ok:true});}catch(e){return NextResponse.json({error:e instanceof Error?e.message:"Erro"},{status:400});}}
-export async function PATCH(req:Request){try{const user=await requireUser(),b=updateSchema.parse(await req.json()),dc=await prisma.dailyContact.findFirst({where:{id:b.id,userId:user.id},include:{client:true}});if(!dc)return NextResponse.json({error:"Contato não encontrado"},{status:404});const now=new Date(),isSent=b.action==="ENVIADO";const responseMap:Record<string,any>={RESPONDEU:"RESPONDEU",NAO_RESPONDEU:"NAO_RESPONDEU",SEM_INTERESSE:"SEM_INTERESSE",RETORNO_FUTURO:"RETORNO_FUTURO",NAO_CONTATAR:"NAO_CONTATAR"};const responseStatus=responseMap[b.action];await prisma.$transaction(async tx=>{await tx.dailyContact.update({where:{id:dc.id},data:{status:isSent?"ENVIADO":b.action==="PULADO"?"PULADO":"FINALIZADO",contactedAt:isSent?now:dc.contactedAt,message:b.message??dc.message,responseStatus:responseStatus??dc.responseStatus,notes:b.notes??dc.notes}});if(isSent){await tx.client.update({where:{id:dc.clientId},data:{lastContactAt:now,contactCount:{increment:1},status:"CONTATADO"}});await tx.contactHistory.create({data:{userId:user.id,clientId:dc.clientId,dailyContactId:dc.id,contactedAt:now,message:b.message??dc.message,status:"ENVIADO",responseStatus:responseStatus??null,notes:b.notes??null}});}if(responseStatus){const status=responseStatus==="RESPONDEU"?"RESPONDEU":responseStatus==="SEM_INTERESSE"?"SEM_INTERESSE":responseStatus==="NAO_CONTATAR"?"NAO_CONTATAR":"CONTATADO";await tx.client.update({where:{id:dc.clientId},data:{status:status as never,responded:responseStatus==="RESPONDEU",notes:b.notes??dc.client.notes}});}});return NextResponse.json({ok:true});}catch(e){return NextResponse.json({error:e instanceof Error?e.message:"Erro"},{status:400});}}
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { prisma } from "@/lib/prisma";
+import { requireUser } from "@/lib/auth";
+import { endOfToday, startOfToday } from "@/lib/dates";
+import { renderTemplate } from "@/lib/templates";
+
+const selectSchema = z.object({ clientIds: z.array(z.string()).max(40), templateId: z.string().optional(), auto: z.boolean().optional() });
+const updateSchema = z.object({ id: z.string(), action: z.enum(["ENVIADO", "RESPONDEU", "NAO_RESPONDEU", "SEM_INTERESSE", "RETORNO_FUTURO", "NAO_CONTATAR", "PULADO"]), message: z.string().optional(), notes: z.string().optional() });
+
+export async function GET() {
+  const user = await requireUser();
+  return NextResponse.json(await prisma.dailyContact.findMany({ where: { userId: user.id, date: { gte: startOfToday(), lte: endOfToday() } }, include: { client: true }, orderBy: { position: "asc" } }));
+}
+
+export async function POST(req: Request) {
+  try {
+    const user = await requireUser(); const body = selectSchema.parse(await req.json()); let ids = [...new Set(body.clientIds)];
+    if (body.auto) {
+      const already = await prisma.dailyContact.findMany({ where: { userId: user.id, date: { gte: startOfToday(), lte: endOfToday() } }, select: { clientId: true } });
+      const excluded = new Set(already.map((contact) => contact.clientId));
+      const candidates = await prisma.client.findMany({ where: { userId: user.id, status: { not: "NAO_CONTATAR" }, id: { notIn: [...excluded] } } });
+      candidates.sort((first, second) => { if (!first.lastContactAt && !second.lastContactAt) return first.createdAt.getTime() - second.createdAt.getTime(); if (!first.lastContactAt) return -1; if (!second.lastContactAt) return 1; return first.lastContactAt.getTime() - second.lastContactAt.getTime(); });
+      ids = candidates.slice(0, 40).map((client) => client.id);
+    }
+    if (ids.length > 40) return NextResponse.json({ error: "Máximo de 40 clientes" }, { status: 400 });
+    const clients = await prisma.client.findMany({ where: { userId: user.id, id: { in: ids }, status: { not: "NAO_CONTATAR" } } });
+    if (clients.length !== ids.length) return NextResponse.json({ error: "Há clientes inválidos ou marcados como Não contatar" }, { status: 400 });
+    const template = body.templateId ? await prisma.messageTemplate.findFirst({ where: { id: body.templateId, userId: user.id } }) : null;
+    const existing = await prisma.dailyContact.findMany({ where: { userId: user.id, date: { gte: startOfToday(), lte: endOfToday() }, clientId: { in: ids } } }); const existingIds = new Set(existing.map((contact) => contact.clientId));
+    let position = (await prisma.dailyContact.count({ where: { userId: user.id, date: { gte: startOfToday(), lte: endOfToday() } } })) + 1;
+    for (const client of clients) { if (!existingIds.has(client.id)) await prisma.dailyContact.create({ data: { userId: user.id, clientId: client.id, date: startOfToday(), position: position++, message: template ? renderTemplate(template.content, client.name) : null } }); }
+    return NextResponse.json({ ok: true });
+  } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Erro" }, { status: 400 }); }
+}
+
+export async function PATCH(req: Request) {
+  try {
+    const user = await requireUser(); const body = updateSchema.parse(await req.json()); const contact = await prisma.dailyContact.findFirst({ where: { id: body.id, userId: user.id }, include: { client: true } });
+    if (!contact) return NextResponse.json({ error: "Contato não encontrado" }, { status: 404 });
+    const now = new Date(); const isSent = body.action === "ENVIADO";
+    const responseMap = { RESPONDEU: "RESPONDEU", NAO_RESPONDEU: "NAO_RESPONDEU", SEM_INTERESSE: "SEM_INTERESSE", RETORNO_FUTURO: "RETORNO_FUTURO", NAO_CONTATAR: "NAO_CONTATAR" } as const;
+    const responseStatus = responseMap[body.action as keyof typeof responseMap];
+    await prisma.$transaction(async (transaction) => {
+      await transaction.dailyContact.update({ where: { id: contact.id }, data: { status: isSent ? "ENVIADO" : body.action === "PULADO" ? "PULADO" : "FINALIZADO", contactedAt: isSent ? now : contact.contactedAt, message: body.message ?? contact.message, responseStatus: responseStatus ?? contact.responseStatus, notes: body.notes ?? contact.notes } });
+      if (isSent) { await transaction.client.update({ where: { id: contact.clientId }, data: { lastContactAt: now, contactCount: { increment: 1 }, status: "CONTATADO" } }); await transaction.contactHistory.create({ data: { userId: user.id, clientId: contact.clientId, dailyContactId: contact.id, contactedAt: now, message: body.message ?? contact.message, status: "ENVIADO", responseStatus: responseStatus ?? null, notes: body.notes ?? null } }); }
+      if (responseStatus) { const status = responseStatus === "RESPONDEU" ? "RESPONDEU" : responseStatus === "SEM_INTERESSE" ? "SEM_INTERESSE" : responseStatus === "NAO_CONTATAR" ? "NAO_CONTATAR" : "CONTATADO"; await transaction.client.update({ where: { id: contact.clientId }, data: { status, responded: responseStatus === "RESPONDEU", notes: body.notes ?? contact.client.notes } }); }
+    });
+    return NextResponse.json({ ok: true });
+  } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Erro" }, { status: 400 }); }
+}

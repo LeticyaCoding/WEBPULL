@@ -28,6 +28,10 @@ export async function POST(req: Request) {
     if (clients.length !== ids.length) return NextResponse.json({ error: "Há clientes inválidos ou marcados como Não contatar" }, { status: 400 });
     const template = body.templateId ? await prisma.messageTemplate.findFirst({ where: { id: body.templateId, userId: user.id } }) : null;
     const existing = await prisma.dailyContact.findMany({ where: { userId: user.id, date: { gte: startOfToday(), lte: endOfToday() }, clientId: { in: ids } } }); const existingIds = new Set(existing.map((contact) => contact.clientId));
+    if (template) {
+      const clientsById = new Map(clients.map((client) => [client.id, client]));
+      await Promise.all(existing.filter((contact) => contact.status === "PENDENTE").map((contact) => prisma.dailyContact.update({ where: { id: contact.id }, data: { message: renderTemplate(template.content, clientsById.get(contact.clientId)?.name ?? "") } })));
+    }
     let position = (await prisma.dailyContact.count({ where: { userId: user.id, date: { gte: startOfToday(), lte: endOfToday() } } })) + 1;
     for (const client of clients) { if (!existingIds.has(client.id)) await prisma.dailyContact.create({ data: { userId: user.id, clientId: client.id, date: startOfToday(), position: position++, message: template ? renderTemplate(template.content, client.name) : null } }); }
     return NextResponse.json({ ok: true });

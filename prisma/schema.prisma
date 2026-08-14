@@ -73,6 +73,7 @@ model MessageTemplate {
   userId    String
   name      String
   content   String
+  imageUrl  String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -89,6 +90,7 @@ model DailyContact {
   position       Int
   status         DailyStatus    @default(PENDENTE)
   message        String?
+  imageUrl       String?
   contactedAt    DateTime?
   responseStatus ResponseStatus?
   notes          String?

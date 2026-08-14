@@ -30,10 +30,10 @@ export async function POST(req: Request) {
     const existing = await prisma.dailyContact.findMany({ where: { userId: user.id, date: { gte: startOfToday(), lte: endOfToday() }, clientId: { in: ids } } }); const existingIds = new Set(existing.map((contact) => contact.clientId));
     if (template) {
       const clientsById = new Map(clients.map((client) => [client.id, client]));
-      await Promise.all(existing.filter((contact) => contact.status === "PENDENTE").map((contact) => prisma.dailyContact.update({ where: { id: contact.id }, data: { message: renderTemplate(template.content, clientsById.get(contact.clientId)?.name ?? "") } })));
+      await Promise.all(existing.filter((contact) => contact.status === "PENDENTE").map((contact) => prisma.dailyContact.update({ where: { id: contact.id }, data: { message: renderTemplate(template.content, clientsById.get(contact.clientId)?.name ?? ""), imageUrl: template.imageUrl } })));
     }
     let position = (await prisma.dailyContact.count({ where: { userId: user.id, date: { gte: startOfToday(), lte: endOfToday() } } })) + 1;
-    for (const client of clients) { if (!existingIds.has(client.id)) await prisma.dailyContact.create({ data: { userId: user.id, clientId: client.id, date: startOfToday(), position: position++, message: template ? renderTemplate(template.content, client.name) : null } }); }
+    for (const client of clients) { if (!existingIds.has(client.id)) await prisma.dailyContact.create({ data: { userId: user.id, clientId: client.id, date: startOfToday(), position: position++, message: template ? renderTemplate(template.content, client.name) : null, imageUrl: template?.imageUrl } }); }
     return NextResponse.json({ ok: true });
   } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Erro" }, { status: 400 }); }
 }

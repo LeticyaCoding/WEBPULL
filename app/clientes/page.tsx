@@ -1,2 +1,3 @@
 import { ClientManager } from "@/components/ClientManager";
-export default function Clientes(){return <div><div className="mb-6"><h1 className="text-2xl font-bold">Clientes</h1><p className="text-sm text-slate-500">Cadastre e mantenha sua base limpa.</p></div><ClientManager/></div>}
+import { PageHeader } from "@/components/PageHeader";
+export default function Clientes(){return <div><PageHeader eyebrow="Carteira comercial" title="Clientes" description="Centralize cadastro, qualificação e prioridade de cada oportunidade."/><ClientManager/></div>}

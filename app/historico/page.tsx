@@ -1,1 +1,2 @@
-import { History } from "@/components/History"; export default function Historico(){return <div><div className="mb-6"><h1 className="text-2xl font-bold">Histórico</h1><p className="text-sm text-slate-500">Registro dos contatos realizados.</p></div><History/></div>}
+import { History } from "@/components/History"; import { PageHeader } from "@/components/PageHeader";
+export default function Historico(){return <div><PageHeader eyebrow="Acompanhamento" title="Histórico de contatos" description="Consulte interações, respostas e observações para decidir o próximo passo."/><History/></div>}

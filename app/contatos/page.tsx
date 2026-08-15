@@ -1,1 +1,2 @@
-import { DailyContacts } from "@/components/DailyContacts"; export default function Contatos(){return <div><div className="mb-6"><h1 className="text-2xl font-bold">Contatos de Hoje</h1><p className="text-sm text-slate-500">Até 40 contatos, um por vez, com envio manual pelo WhatsApp.</p></div><DailyContacts/></div>}
+import { DailyContacts } from "@/components/DailyContacts"; import { PageHeader } from "@/components/PageHeader";
+export default function Contatos(){return <div><PageHeader eyebrow="Rotina comercial" title="Contatos de hoje" description="Organize a fila, personalize a mensagem e registre cada retorno com contexto."/><DailyContacts/></div>}

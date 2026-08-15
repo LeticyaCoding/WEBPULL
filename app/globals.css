@@ -27,3 +27,4 @@ button { cursor: pointer; }
 .metric-icon-blue { @apply bg-blue-50 text-blue-700; }.metric-icon-violet { @apply bg-violet-50 text-violet-700; }.metric-icon-emerald { @apply bg-emerald-50 text-emerald-700; }.metric-icon-amber { @apply bg-amber-50 text-amber-700; }
 .progress-track { @apply h-2 overflow-hidden rounded-full bg-slate-100; }.progress-value { @apply h-full rounded-full bg-blue-600 transition-all; }
 .summary-tile { @apply flex items-center gap-2 rounded-xl bg-slate-50 p-3 text-sm text-slate-600; }.summary-tile strong { @apply ml-auto text-base text-slate-900; }
+.page-header { @apply mb-7 flex flex-col justify-between gap-4 border-b border-slate-200 pb-6 md:flex-row md:items-end; }.page-header h1 { @apply mt-1 text-3xl font-semibold tracking-tight text-slate-950; }.page-header > div > p:last-child { @apply mt-2 max-w-2xl text-sm leading-6 text-slate-500; }.page-header-actions { @apply flex flex-wrap gap-3; }

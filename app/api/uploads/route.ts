@@ -6,6 +6,7 @@ const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 export async function POST(request: Request) {
   try {
+    if (!process.env.BLOB_READ_WRITE_TOKEN) return NextResponse.json({ error: "O armazenamento de imagens ainda não foi configurado. Conecte o Vercel Blob para liberar uploads." }, { status: 503 });
     const user = await requireUser();
     const formData = await request.formData();
     const file = formData.get("file");

@@ -1,1 +1,2 @@
-import { TemplatesManager } from "@/components/TemplatesManager"; export default function Mensagens(){return <div><div className="mb-6"><h1 className="text-2xl font-bold">Mensagens</h1><p className="text-sm text-slate-500">Modelos reutilizáveis com personalização por nome.</p></div><TemplatesManager/></div>}
+import { TemplatesManager } from "@/components/TemplatesManager"; import { PageHeader } from "@/components/PageHeader";
+export default function Mensagens(){return <div><PageHeader eyebrow="Comunicação" title="Modelos de mensagem" description="Crie abordagens consistentes com texto, personalização e imagem opcional."/><TemplatesManager/></div>}

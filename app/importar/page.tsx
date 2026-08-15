@@ -1,1 +1,2 @@
-import { Importer } from "@/components/Importer"; export default function Importar(){return <div><div className="mb-6"><h1 className="text-2xl font-bold">Importar</h1><p className="text-sm text-slate-500">Importe sua base de clientes por CSV.</p></div><Importer/></div>}
+import { Importer } from "@/components/Importer"; import { PageHeader } from "@/components/PageHeader";
+export default function Importar(){return <div><PageHeader eyebrow="Dados" title="Importar carteira" description="Traga sua base em CSV, valide telefones e evite cadastros duplicados."/><Importer/></div>}
